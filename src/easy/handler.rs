@@ -414,6 +414,7 @@ struct Inner<H> {
     form: Option<Form>,
     // see Easy2::take_error_buf for an explanation of when this is accessed
     error_buf: Box<UnsafeCell<[u8]>>,
+    ssl_grease: bool,
     handler: H,
 }
 
@@ -625,6 +626,7 @@ impl<H: Handler> Easy2<H> {
                     proxy_header_list: None,
                     form: None,
                     error_buf: Box::new(UnsafeCell::new([0; curl_sys::CURL_ERROR_SIZE])),
+                    ssl_grease: false,
                     handler,
                 }),
             };
@@ -2763,6 +2765,31 @@ impl<H> Easy2<H> {
         self.setopt_str(curl_sys::CURLOPT_SSL_CIPHER_LIST, &ciphers)
     }
 
+    /// Enables TLS GREASE and signed-certificate-timestamp requests on the
+    /// OpenSSL-family SSL context, matching Chromium's ClientHello shape.
+    pub fn ssl_grease(&mut self, enable: bool) -> Result<(), Error> {
+        self.inner.ssl_grease = enable;
+        Ok(())
+    }
+
+    /// Sets the preferred TLS 1.3 cipher suites.
+    pub fn tls13_ciphers(&mut self, ciphers: &str) -> Result<(), Error> {
+        let ciphers = CString::new(ciphers)?;
+        self.setopt_str(curl_sys::CURLOPT_TLS13_CIPHERS, &ciphers)
+    }
+
+    /// Sets the supported elliptic curves / named groups.
+    pub fn ssl_ec_curves(&mut self, curves: &str) -> Result<(), Error> {
+        let curves = CString::new(curves)?;
+        self.setopt_str(curl_sys::CURLOPT_SSL_EC_CURVES, &curves)
+    }
+
+    /// Sets the supported signature algorithms.
+    pub fn ssl_signature_algorithms(&mut self, algorithms: &str) -> Result<(), Error> {
+        let algorithms = CString::new(algorithms)?;
+        self.setopt_str(curl_sys::CURLOPT_SSL_SIGNATURE_ALGORITHMS, &algorithms)
+    }
+
     /// Specify ciphers to use for TLS for an HTTPS proxy.
     ///
     /// Holds the list of ciphers to use for the SSL connection. The list must
@@ -3910,11 +3937,24 @@ extern "C" fn debug_cb<H: Handler>(
     0
 }
 
+#[cfg(not(target_os = "windows"))]
+unsafe extern "C" {
+    fn SSL_CTX_set_grease_enabled(ctx: *mut c_void, enabled: c_int);
+    fn SSL_CTX_enable_signed_cert_timestamps(ctx: *mut c_void);
+}
+
 extern "C" fn ssl_ctx_cb<H: Handler>(
     _handle: *mut curl_sys::CURL,
     ssl_ctx: *mut c_void,
     data: *mut c_void,
 ) -> curl_sys::CURLcode {
+    #[cfg(not(target_os = "windows"))]
+    if (*(data as *mut Inner<H>)).ssl_grease {
+        unsafe {
+            SSL_CTX_set_grease_enabled(ssl_ctx, 1);
+            SSL_CTX_enable_signed_cert_timestamps(ssl_ctx);
+        }
+    }
     let res = panic::catch(|| unsafe {
         match (*(data as *mut Inner<H>)).handler.ssl_ctx(ssl_ctx) {
             Ok(()) => curl_sys::CURLE_OK,

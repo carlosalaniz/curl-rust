@@ -1242,6 +1242,26 @@ impl Easy {
         self.inner.ssl_cipher_list(ciphers)
     }
 
+    /// Same as [`Easy2::ssl_grease`](struct.Easy2.html#method.ssl_grease)
+    pub fn ssl_grease(&mut self, enable: bool) -> Result<(), Error> {
+        self.inner.ssl_grease(enable)
+    }
+
+    /// Same as [`Easy2::tls13_ciphers`](struct.Easy2.html#method.tls13_ciphers)
+    pub fn tls13_ciphers(&mut self, ciphers: &str) -> Result<(), Error> {
+        self.inner.tls13_ciphers(ciphers)
+    }
+
+    /// Same as [`Easy2::ssl_ec_curves`](struct.Easy2.html#method.ssl_ec_curves)
+    pub fn ssl_ec_curves(&mut self, curves: &str) -> Result<(), Error> {
+        self.inner.ssl_ec_curves(curves)
+    }
+
+    /// Same as [`Easy2::ssl_signature_algorithms`](struct.Easy2.html#method.ssl_signature_algorithms)
+    pub fn ssl_signature_algorithms(&mut self, algorithms: &str) -> Result<(), Error> {
+        self.inner.ssl_signature_algorithms(algorithms)
+    }
+
     /// Same as [`Easy2::proxy_ssl_cipher_list`](struct.Easy2.html#method.proxy_ssl_cipher_list)
     pub fn proxy_ssl_cipher_list(&mut self, ciphers: &str) -> Result<(), Error> {
         self.inner.proxy_ssl_cipher_list(ciphers)
