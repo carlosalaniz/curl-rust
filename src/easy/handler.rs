@@ -3949,8 +3949,8 @@ extern "C" fn ssl_ctx_cb<H: Handler>(
     data: *mut c_void,
 ) -> curl_sys::CURLcode {
     #[cfg(not(target_os = "windows"))]
-    if (*(data as *mut Inner<H>)).ssl_grease {
-        unsafe {
+    unsafe {
+        if (*(data as *mut Inner<H>)).ssl_grease {
             SSL_CTX_set_grease_enabled(ssl_ctx, 1);
             SSL_CTX_enable_signed_cert_timestamps(ssl_ctx);
         }

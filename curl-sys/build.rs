@@ -733,6 +733,21 @@ fn http_source(dst: &Path) -> PathBuf {
     // HTTP/2 and HTTP/3 still use libcurl's strict header validation.
     println!("cargo:rerun-if-changed=http_browser_headers.c");
     let mut contents = fs::read_to_string(source).unwrap().replace("\r\n", "\n");
+
+    // Chromium sends HTTP/2 pseudo headers in the order
+    // :method, :authority, :scheme, :path.
+    let before = "  result = Curl_dynhds_add(h2_headers, STRCONST(HTTP_PSEUDO_METHOD),\n                           req->method, strlen(req->method));\n  if(!result && scheme) {\n    result = Curl_dynhds_add(h2_headers, STRCONST(HTTP_PSEUDO_SCHEME),\n                             scheme, strlen(scheme));\n  }\n  if(!result && authority) {\n    result = Curl_dynhds_add(h2_headers, STRCONST(HTTP_PSEUDO_AUTHORITY),\n                             authority, strlen(authority));\n  }";
+    assert_eq!(
+        contents.matches(before).count(),
+        1,
+        "recheck the HTTP/2 pseudo header order patch against bundled libcurl"
+    );
+    contents = contents.replacen(
+        before,
+        "  result = Curl_dynhds_add(h2_headers, STRCONST(HTTP_PSEUDO_METHOD),\n                           req->method, strlen(req->method));\n  if(!result && authority) {\n    result = Curl_dynhds_add(h2_headers, STRCONST(HTTP_PSEUDO_AUTHORITY),\n                             authority, strlen(authority));\n  }\n  if(!result && scheme) {\n    result = Curl_dynhds_add(h2_headers, STRCONST(HTTP_PSEUDO_SCHEME),\n                             scheme, strlen(scheme));\n  }",
+        1,
+    );
+
     let anchor = "static CURLcode http_parse_headers(struct Curl_easy *data,";
     assert_eq!(contents.matches(anchor).count(), 1);
     contents = contents.replacen(
